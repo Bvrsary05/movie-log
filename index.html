@@ -57,13 +57,35 @@ fab,#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom
 .hd{display:flex;align-items:center;justify-content:space-between}.hr{display:flex;gap:8px;align-items:center}#out{min-height:32px;padding:2px 10px;font-size:.85rem}
 .auth{max-width:380px;margin:20px auto;display:grid;gap:10px}.err{color:#ff8a8f;margin:0}
 footer{color:var(--mut);font-size:.75rem;padding:24px 14px 90px}
+
+/* Liquid glass look */
+body{background:radial-gradient(900px 520px at 8% -4%,#1f46a455,transparent 60%),radial-gradient(700px 520px at 104% 22%,#6c42dc55,transparent 60%),radial-gradient(800px 600px at 25% 108%,#0e8ea855,transparent 60%),#090B12;background-attachment:fixed}
+main{padding-left:8px;padding-right:8px;padding-bottom:20px}
+footer{padding-bottom:170px}
+button:not(.day):not(.card){background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.05));-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(255,255,255,.05),0 6px 16px rgba(0,0,0,.3)}
+button.ghost{background:transparent!important;box-shadow:none!important}
+button.pri{background:linear-gradient(180deg,rgba(255,120,125,.98),rgba(210,48,58,.95))!important;border-color:rgba(255,255,255,.35)}
+input{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.cal{gap:3px}
+.day{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.day::after,.card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,0) 38%)}
+.card{box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.sm{width:84px;height:126px}
+.day.rated{border-width:1.5px}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1}.pwrow button{min-width:68px}
+main{padding-left:5px;padding-right:5px}.cal{gap:2px}
+.panel{background:rgba(22,26,44,.72);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border-top:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+nav#tabs{position:fixed;left:12px;right:12px;margin:0 auto;max-width:520px;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);z-index:6;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(28,32,52,.55);-webkit-backdrop-filter:blur(26px) saturate(200%);backdrop-filter:blur(26px) saturate(200%);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.06),0 12px 32px rgba(0,0,0,.55)}
+nav#tabs[hidden]{display:none}
+nav#tabs button{flex:1;min-height:44px;padding:0 6px;border-radius:999px;background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;font-size:.95rem}
+nav#tabs button.on{background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 8px rgba(0,0,0,.3);font-weight:600}
+nav#tabs button.add{flex:none;width:50px;font-size:1.7rem;line-height:1;background:linear-gradient(180deg,rgba(255,120,125,.98),rgba(210,48,58,.95));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 12px rgba(229,72,77,.45)}
 </style>
 </head>
 <body>
 <header class="hd"><h1>Movie Log</h1><div class="hr"><span id="st" class="mut"></span><button id="out" hidden>Log out</button></div></header>
 <nav id="tabs"></nav>
 <main id="main"></main>
-<button id="fab" aria-label="Add a title">+</button>
 <div id="sheet" hidden><div class="panel" id="panel"></div></div>
 <footer>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
 
@@ -111,6 +133,7 @@ async function pull(){
 }
 function authView(){
   const em=h("input",{type:"email",placeholder:"Email",autocomplete:"email"}),pw=h("input",{type:"password",placeholder:"Password (6+ characters)",autocomplete:"current-password"}),err=h("p",{class:"err"});
+  const eye=h("button",{type:"button",class:"ghost","aria-label":"Show or hide password",onclick:()=>{const v=pw.type==="password";pw.type=v?"text":"password";eye.textContent=v?"Hide":"Show"}},"Show");
   const go=async mode=>{
     err.textContent="";
     if(!em.value||pw.value.length<6){err.textContent="Enter your email and a password of at least 6 characters.";return}
@@ -122,7 +145,7 @@ function authView(){
       setSess(j);render();pull();
     }catch(e){err.textContent="No connection. Try again."}
   };
-  return[h("div",{class:"auth"},h("h2",{},"Sign in to sync"),h("p",{class:"mut"},"Your log is saved to your account, so it follows you on every device."),em,pw,err,
+  return[h("div",{class:"auth"},h("h2",{},"Sign in to sync"),h("p",{class:"mut"},"Your log is saved to your account, so it follows you on every device."),em,h("div",{class:"pwrow"},pw,eye),err,
     h("button",{class:"pri",onclick:()=>go("in")},"Log in"),h("button",{onclick:()=>go("up")},"Create account"))];
 }
 const R=[null,{l:"Mid",c:"#E5484D"},{l:"Good",c:"#F5C542"},{l:"Very good",c:"#3FB950"}];
@@ -200,8 +223,8 @@ function cal(){
   ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(n=>g.append(h("div",{class:"dow"},n)));
   for(let i=0;i<first;i++)g.append(h("div"));
   for(let d=1;d<=days;d++){
-    const k=pre+"-"+pad(d),gs=groups(es.filter(e=>e.date===k)),sh=gs.slice(0,4);
-    g.append(h("button",{class:"day","aria-label":"Day "+d,onclick:()=>dayView(k)},h("span",{class:"dn"},d),h("div",{class:"col n"+sh.length},sh.map(x=>poster(x))),gs.length>4&&h("span",{class:"more"},"+"+(gs.length-4))));
+    const k=pre+"-"+pad(d),gs=groups(es.filter(e=>e.date===k)),sh=gs.slice(0,4),rs=es.filter(e=>e.date===k&&e.r).map(e=>e.r),rc=rs.length?Math.round(rs.reduce((a,b)=>a+b,0)/rs.length):0;
+    g.append(h("button",{class:"day"+(rc?" rated":""),style:rc?"border-color:"+R[rc].c:"","aria-label":"Day "+d,onclick:()=>dayView(k)},h("span",{class:"dn"},d),h("div",{class:"col n"+sh.length},sh.map(x=>poster(x))),gs.length>4&&h("span",{class:"more"},"+"+(gs.length-4))));
   }
   return[h("div",{class:"bar"},h("button",{onclick:()=>{mon.setMonth(m-1);render()}},"Back"),h("h2",{},mon.toLocaleString(undefined,{month:"long",year:"numeric"})),h("button",{onclick:()=>{mon.setMonth(m+1);render()}},"Next")),
     h("p",{class:"mut"},mv+" movies, "+(es.length-mv)+" episodes this month"),g];
@@ -222,12 +245,11 @@ function wl(){
 }
 
 function render(){
-  const a=!!sess;$("#out").hidden=!a;$("#tabs").hidden=!a;$("#fab").hidden=!a;
+  const a=!!sess;$("#out").hidden=!a;$("#tabs").hidden=!a;
   if(!a){setSt("");$("#main").replaceChildren(...authView());return}
-  $("#tabs").replaceChildren(...[["cal","Calendar"],["lib","Library"],["wl","Watchlist"]].map(([k,n])=>h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;render()}},n)));
+  $("#tabs").replaceChildren(...[["cal","Calendar"],["lib","Library"],["wl","Watchlist"]].map(([k,n])=>h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;render()}},n)),h("button",{class:"add","aria-label":"Add a title",onclick:()=>search()},"+"));
   $("#main").replaceChildren(...({cal,lib,wl})[tab]());
 }
-$("#fab").onclick=()=>search();
 $("#out").onclick=()=>{if(confirm("Log out? Your log stays safe in your account."))logout()};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess)pull()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
