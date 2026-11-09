@@ -80,10 +80,32 @@ nav#tabs[hidden]{display:none}
 nav#tabs button{flex:1;min-height:44px;padding:0 6px;border-radius:999px;background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;font-size:.95rem}
 nav#tabs button.on{background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 8px rgba(0,0,0,.3);font-weight:600}
 nav#tabs button.add{flex:none;width:50px;font-size:1.7rem;line-height:1;background:linear-gradient(180deg,rgba(255,120,125,.98),rgba(210,48,58,.95));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 12px rgba(229,72,77,.45)}
+
+/* Look from the mockup */
+body{background:radial-gradient(900px 560px at 6% -4%,#2150c455,transparent 60%),radial-gradient(760px 560px at 106% 24%,#7a45f066,transparent 60%),radial-gradient(900px 640px at 20% 108%,#3a2fc055,transparent 60%),#080A12;background-attachment:fixed}
+#hd[hidden]{display:none}
+.hd{flex-wrap:wrap;gap:8px;padding-top:12px;padding-bottom:6px}
+.brand{display:flex;align-items:center;gap:8px}
+.logo{width:42px;height:42px;mix-blend-mode:screen;border-radius:12px}
+.wm svg{display:block;width:100%;height:auto}.brand .wm{width:138px}.hd{flex-wrap:nowrap;padding-left:10px;padding-right:10px;gap:6px}.brand .logo{width:38px;height:38px}#st{padding:5px 10px;font-size:.72rem}#out{padding:2px 10px}
+#st{display:inline-flex;align-items:center;font-size:.78rem;padding:6px 12px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+#st:empty{display:none}
+#st::before{content:"";width:8px;height:8px;border-radius:50%;margin-right:6px;background:#F5C542}
+#st[data-s=ok]::before{background:#3FB950;box-shadow:0 0 8px #3FB950}#st[data-s=bad]::before{background:#E5484D}
+.bar{padding:4px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+.bar button{display:flex;align-items:center;gap:4px;border-radius:999px;border:0;background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.stat{display:flex;align-items:center;gap:8px}.sm2{width:26px;height:26px;border-radius:8px}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.bar .ic svg{width:18px;height:18px}
+nav#tabs button{flex-direction:column;display:flex;align-items:center;justify-content:center;gap:1px;font-size:.72rem;min-height:54px}
+nav#tabs button.on{background:rgba(130,170,255,.28);color:#fff}
+nav#tabs button.add{width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#9A80FF,#4B35D6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 16px rgba(110,80,255,.55)}
+button.pri{background:linear-gradient(180deg,#9A80FF,#4B35D6)!important}
+.hero{display:grid;justify-items:center;gap:8px;margin-bottom:6px}.logo.big{width:110px;height:110px;border-radius:26px}.hero .wm{width:min(310px,90%)}
 </style>
 </head>
 <body>
-<header class="hd"><h1>Movie Log</h1><div class="hr"><span id="st" class="mut"></span><button id="out" hidden>Log out</button></div></header>
+<header class="hd" id="hd"><div class="brand"><img class="logo" src="/logo.png" alt=""><span id="wm1" class="wm"></span></div><div class="hr"><span id="st"></span><button id="out" hidden>Log out</button></div></header>
 <nav id="tabs"></nav>
 <main id="main"></main>
 <div id="sheet" hidden><div class="panel" id="panel"></div></div>
@@ -95,7 +117,7 @@ try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
 const SB="https://optxwxpeoptlblcowqae.supabase.co",PK="sb_publishable_kJ6R2fYZnQOiW2-wlbRnIQ_49IsMIhw",SKEY="movielog-session";
 let sess=null,pushT=null;
 try{sess=JSON.parse(localStorage.getItem(SKEY)||"null")}catch(e){}
-const setSt=t=>{const e=document.getElementById("st");if(e)e.textContent=t};
+const setSt=t=>{const e=document.getElementById("st");if(e){e.textContent=t;e.dataset.s=t==="Synced"?"ok":(t==="Offline"||t==="Sync error")?"bad":"busy"}};
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const save=()=>{S.rev=Date.now();store();clearTimeout(pushT);if(sess){setSt("Saving...");pushT=setTimeout(push,800)}};
 const sb=(path,o,tok)=>{o=o||{};return fetch(SB+path,{...o,headers:{apikey:PK,"Content-Type":"application/json",Authorization:"Bearer "+(tok||PK),...(o.headers||{})}})};
@@ -145,11 +167,15 @@ function authView(){
       setSess(j);render();pull();
     }catch(e){err.textContent="No connection. Try again."}
   };
-  return[h("div",{class:"auth"},h("h2",{},"Sign in to sync"),h("p",{class:"mut"},"Your log is saved to your account, so it follows you on every device."),em,h("div",{class:"pwrow"},pw,eye),err,
+  return[h("div",{class:"auth"},h("div",{class:"hero"},h("img",{class:"logo big",src:"/logo.png",alt:""}),wmEl()),h("h2",{},"Sign in to sync"),h("p",{class:"mut"},"Your log is saved to your account, so it follows you on every device."),em,h("div",{class:"pwrow"},pw,eye),err,
     h("button",{class:"pri",onclick:()=>go("in")},"Log in"),h("button",{onclick:()=>go("up")},"Create account"))];
 }
 const R=[null,{l:"Mid",c:"#E5484D"},{l:"Good",c:"#F5C542"},{l:"Very good",c:"#3FB950"}];
 const IMG="https://image.tmdb.org/t/p/w342";
+const WM='<svg viewBox="0 0 300 84" role="img" aria-label="Movie Log"><defs><linearGradient id="tg$U" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#C9D6FF"/><stop offset="1" stop-color="#A78BFF"/></linearGradient><linearGradient id="rg$U" x1="0" x2="1"><stop offset="0" stop-color="#5AA9FF" stop-opacity=".1"/><stop offset=".5" stop-color="#8FB8FF" stop-opacity=".9"/><stop offset="1" stop-color="#B58CFF" stop-opacity=".5"/></linearGradient></defs><ellipse cx="150" cy="46" rx="140" ry="26" fill="none" stroke="url(#rg$U)" stroke-width="2" transform="rotate(-7 150 46)"/><text x="42" y="60" font-size="46" font-weight="800" fill="url(#tg$U)" letter-spacing="-1" transform="skewX(-12)">Movie Log</text><path d="M284 6l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff"/></svg>';
+const ICONS={cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',lib:'<svg viewBox="0 0 24 24"><path d="M12 6C10 4.500 6.500 4 3 4.500v14c3.500-.5 7 0 9 1.500 2-1.500 5.500-2 9-1.500v-14C17.500 4 14 4.500 12 6zM12 6v14"/></svg>',wl:'<svg viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',l:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',r:'<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'};
+const ic=k=>{const d=document.createElement("span");d.className="ic";d.innerHTML=ICONS[k];return d};
+const wmEl=()=>{const d=document.createElement("span");d.className="wm";d.innerHTML=WM.split("$U").join("l");return d};
 let tab="cal",mon=new Date();mon.setDate(1);
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,"0");
@@ -226,8 +252,8 @@ function cal(){
     const k=pre+"-"+pad(d),gs=groups(es.filter(e=>e.date===k)),sh=gs.slice(0,4),rs=es.filter(e=>e.date===k&&e.r).map(e=>e.r),rc=rs.length?Math.round(rs.reduce((a,b)=>a+b,0)/rs.length):0;
     g.append(h("button",{class:"day"+(rc?" rated":""),style:rc?"border-color:"+R[rc].c:"","aria-label":"Day "+d,onclick:()=>dayView(k)},h("span",{class:"dn"},d),h("div",{class:"col n"+sh.length},sh.map(x=>poster(x))),gs.length>4&&h("span",{class:"more"},"+"+(gs.length-4))));
   }
-  return[h("div",{class:"bar"},h("button",{onclick:()=>{mon.setMonth(m-1);render()}},"Back"),h("h2",{},mon.toLocaleString(undefined,{month:"long",year:"numeric"})),h("button",{onclick:()=>{mon.setMonth(m+1);render()}},"Next")),
-    h("p",{class:"mut"},mv+" movies, "+(es.length-mv)+" episodes this month"),g];
+  return[h("div",{class:"bar"},h("button",{onclick:()=>{mon.setMonth(m-1);render()}},ic("l"),"Back"),h("h2",{},mon.toLocaleString(undefined,{month:"long",year:"numeric"})),h("button",{onclick:()=>{mon.setMonth(m+1);render()}},"Next",ic("r"))),
+    h("p",{class:"mut stat"},h("img",{class:"logo sm2",src:"/logo.png",alt:""}),mv+" movies, "+(es.length-mv)+" episodes this month"),g];
 }
 
 function lib(){
@@ -245,14 +271,15 @@ function wl(){
 }
 
 function render(){
-  const a=!!sess;$("#out").hidden=!a;$("#tabs").hidden=!a;
+  const a=!!sess;$("#out").hidden=!a;$("#tabs").hidden=!a;$("#hd").hidden=!a;
   if(!a){setSt("");$("#main").replaceChildren(...authView());return}
-  $("#tabs").replaceChildren(...[["cal","Calendar"],["lib","Library"],["wl","Watchlist"]].map(([k,n])=>h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;render()}},n)),h("button",{class:"add","aria-label":"Add a title",onclick:()=>search()},"+"));
+  $("#tabs").replaceChildren(...[["cal","Calendar"],["lib","Library"],["wl","Watchlist"]].map(([k,n])=>h("button",{class:tab===k?"on":"","aria-label":n,onclick:()=>{tab=k;render()}},ic(k),h("span",{},n))),h("button",{class:"add","aria-label":"Add a title",onclick:()=>search()},"+"));
   $("#main").replaceChildren(...({cal,lib,wl})[tab]());
 }
 $("#out").onclick=()=>{if(confirm("Log out? Your log stays safe in your account."))logout()};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess)pull()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+$("#wm1").innerHTML=WM.split("$U").join("h");
 render();if(sess)pull();
 </script>
 </body>
