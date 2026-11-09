@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Movie Log</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0E0F14">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0E0F14;--card:#181A22;--ink:#F2F3F7;--mut:#9AA0B4;--line:#2A2D3A;--acc:#E5484D;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -50,11 +54,13 @@ nav button{flex:1}nav button.on{background:var(--acc);border-color:var(--acc);fo
 .eps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .chip{display:inline-block;margin-top:2px;padding:0 8px;border-radius:99px;color:#111;font-size:.75rem;font-weight:600}
 fab,#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;background:var(--acc);border:0;font-size:2rem;line-height:1;padding:0;z-index:5}
+.hd{display:flex;align-items:center;justify-content:space-between}.hr{display:flex;gap:8px;align-items:center}#out{min-height:32px;padding:2px 10px;font-size:.85rem}
+.auth{max-width:380px;margin:20px auto;display:grid;gap:10px}.err{color:#ff8a8f;margin:0}
 footer{color:var(--mut);font-size:.75rem;padding:24px 14px 90px}
 </style>
 </head>
 <body>
-<header><h1>Movie Log</h1></header>
+<header class="hd"><h1>Movie Log</h1><div class="hr"><span id="st" class="mut"></span><button id="out" hidden>Log out</button></div></header>
 <nav id="tabs"></nav>
 <main id="main"></main>
 <button id="fab" aria-label="Add a title">+</button>
@@ -64,7 +70,61 @@ footer{color:var(--mut);font-size:.75rem;padding:24px 14px 90px}
 <script>
 const KEY="movielog2";let S={log:[],watch:[]};
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const SB="https://optxwxpeoptlblcowqae.supabase.co",PK="sb_publishable_kJ6R2fYZnQOiW2-wlbRnIQ_49IsMIhw",SKEY="movielog-session";
+let sess=null,pushT=null;
+try{sess=JSON.parse(localStorage.getItem(SKEY)||"null")}catch(e){}
+const setSt=t=>{const e=document.getElementById("st");if(e)e.textContent=t};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.rev=Date.now();store();clearTimeout(pushT);if(sess){setSt("Saving...");pushT=setTimeout(push,800)}};
+const sb=(path,o,tok)=>{o=o||{};return fetch(SB+path,{...o,headers:{apikey:PK,"Content-Type":"application/json",Authorization:"Bearer "+(tok||PK),...(o.headers||{})}})};
+function setSess(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,email:j.user.email};try{localStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}
+function logout(){sess=null;try{localStorage.removeItem(SKEY)}catch(e){}S={log:[],watch:[]};store();close();render()}
+async function token(){
+  if(!sess)return null;
+  if(sess.exp-Date.now()<60000){
+    const r=await sb("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:sess.refresh_token})});
+    if(!r.ok){if(r.status===400||r.status===401)logout();throw new Error("session")}
+    setSess(await r.json());
+  }
+  return sess.access_token;
+}
+async function push(){
+  try{const t=await token();if(!t)return;
+    const r=await sb("/rest/v1/user_data?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:sess.uid,data:{log:S.log,watch:S.watch,rev:S.rev},updated_at:new Date().toISOString()})},t);
+    setSt(r.ok?"Synced":"Sync error");
+  }catch(e){setSt("Offline")}
+}
+async function pull(){
+  try{const t=await token();if(!t)return;setSt("Syncing...");
+    const r=await sb("/rest/v1/user_data?select=data&user_id=eq."+sess.uid,{},t);
+    if(!r.ok)throw new Error("pull");
+    const rows=await r.json(),rd=rows[0]&&rows[0].data;
+    if(S.syncUid!==sess.uid){
+      if(rd){const ul=new Set(S.log.map(e=>e.uid));(rd.log||[]).forEach(e=>{if(!ul.has(e.uid))S.log.push(e)});
+        (rd.watch||[]).forEach(w=>{if(!S.watch.some(x=>x.id===w.id&&x.type===w.type))S.watch.push(w)})}
+      S.syncUid=sess.uid;save();render();return;
+    }
+    const rr=rd&&rd.rev||0;
+    if(rd&&rr>(S.rev||0)){S.log=rd.log||[];S.watch=rd.watch||[];S.rev=rr;store();render();setSt("Synced")}
+    else if(!rd||rr<(S.rev||0))push();else setSt("Synced");
+  }catch(e){setSt("Offline")}
+}
+function authView(){
+  const em=h("input",{type:"email",placeholder:"Email",autocomplete:"email"}),pw=h("input",{type:"password",placeholder:"Password (6+ characters)",autocomplete:"current-password"}),err=h("p",{class:"err"});
+  const go=async mode=>{
+    err.textContent="";
+    if(!em.value||pw.value.length<6){err.textContent="Enter your email and a password of at least 6 characters.";return}
+    try{
+      const r=await sb(mode==="up"?"/auth/v1/signup":"/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:em.value.trim(),password:pw.value})});
+      const j=await r.json();
+      if(!r.ok){err.textContent=j.msg||j.error_description||"Something went wrong";return}
+      if(!j.access_token){err.textContent="Check your email to confirm your account, then log in.";return}
+      setSess(j);render();pull();
+    }catch(e){err.textContent="No connection. Try again."}
+  };
+  return[h("div",{class:"auth"},h("h2",{},"Sign in to sync"),h("p",{class:"mut"},"Your log is saved to your account, so it follows you on every device."),em,pw,err,
+    h("button",{class:"pri",onclick:()=>go("in")},"Log in"),h("button",{onclick:()=>go("up")},"Create account"))];
+}
 const R=[null,{l:"Mid",c:"#E5484D"},{l:"Good",c:"#F5C542"},{l:"Very good",c:"#3FB950"}];
 const IMG="https://image.tmdb.org/t/p/w342";
 let tab="cal",mon=new Date();mon.setDate(1);
@@ -162,11 +222,16 @@ function wl(){
 }
 
 function render(){
+  const a=!!sess;$("#out").hidden=!a;$("#tabs").hidden=!a;$("#fab").hidden=!a;
+  if(!a){setSt("");$("#main").replaceChildren(...authView());return}
   $("#tabs").replaceChildren(...[["cal","Calendar"],["lib","Library"],["wl","Watchlist"]].map(([k,n])=>h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;render()}},n)));
   $("#main").replaceChildren(...({cal,lib,wl})[tab]());
 }
 $("#fab").onclick=()=>search();
-render();
+$("#out").onclick=()=>{if(confirm("Log out? Your log stays safe in your account."))logout()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess)pull()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+render();if(sess)pull();
 </script>
 </body>
 </html>
