@@ -105,6 +105,7 @@ button.pri{background:linear-gradient(180deg,#9A80FF,#4B35D6)!important}
 select{font:inherit;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px;width:100%;min-width:0}
 option{background:#1a1d2e;color:#fff}
 .eps{gap:6px}
+.panel{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
@@ -112,7 +113,7 @@ option{background:#1a1d2e;color:#fff}
 <nav id="tabs"></nav>
 <main id="main"></main>
 <div id="sheet" hidden><div class="panel" id="panel"></div></div>
-<footer>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+<footer>This product uses the TMDB API but is not endorsed or certified by TMDB.<br>App version 3</footer>
 
 <script>
 const KEY="movielog2";let S={log:[],watch:[]};
@@ -292,6 +293,37 @@ function logForm(it,date){
     tv&&note,btn);
 }
 
+function titleView(x){
+  const its=()=>S.log.filter(e=>e.id===x.id&&e.type===x.type);
+  const del=f=>{const u=new Set(its().filter(f).map(e=>e.uid));S.log=S.log.filter(e=>!u.has(e.uid));save();close();render()};
+  const rows=[];
+  if(x.type==="tv"){
+    const m={};its().forEach(e=>(m[e.s]=m[e.s]||[]).push(e.e));
+    Object.keys(m).sort((a,b)=>a-b).forEach(sn=>rows.push(h("div",{class:"row"},
+      h("div",{class:"grow"},h("b",{},"Season "+sn),h("div",{class:"mut"},"Episodes "+ranges(m[sn])+" ("+m[sn].length+")")),
+      h("button",{class:"ghost",onclick:()=>{if(confirm("Remove the season "+sn+" entries?"))del(e=>e.s===+sn)}},"Remove"))));
+  }else{
+    its().sort((a,b)=>b.date.localeCompare(a.date)).forEach(w=>rows.push(h("div",{class:"row"},
+      h("div",{class:"grow"},h("b",{},new Date(w.date+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})),w.r?chip(w.r):null),
+      h("button",{class:"ghost",onclick:()=>{if(confirm("Remove this watch?"))del(z=>z.uid===w.uid)}},"Remove"))));
+  }
+  const fix=h("div");
+  if(x.type==="tv")(async()=>{
+    try{
+      let j=tvInfo[x.id];
+      if(!j){const r=await fetch("/.netlify/functions/tmdb?path=tv/"+x.id);j=await r.json();if(!r.ok)return;tvInfo[x.id]=j}
+      const AL=airedList(j),ok=e=>{const a=AL.find(z=>z.n===e.s);return !!a&&e.e<=a.c};
+      const bad=its().filter(e=>!ok(e));
+      if(bad.length)fix.replaceChildren(h("button",{style:"width:100%;margin-top:10px",onclick:()=>{if(confirm("Remove "+bad.length+" entries for episodes that have not aired?"))del(e=>!ok(e))}},"Remove "+bad.length+" unaired episode"+(bad.length>1?"s":"")));
+    }catch(e){}
+  })();
+  const n=its().length;
+  open(h("div",{class:"row"},poster(x,"sm"),h("div",{class:"grow"},h("h2",{style:"margin:0"},x.title),h("div",{class:"mut"},x.type==="tv"?n+" episodes logged":n+" watch"+(n===1?"":"es")+" logged"))),
+    ...rows,fix,
+    h("button",{class:"pri",onclick:()=>logForm(x,null)},x.type==="tv"?"Log more episodes":"Log another watch"),
+    h("button",{style:"width:100%;margin-top:10px;color:#ff8a8f",onclick:()=>{if(confirm("Remove "+x.title+" and all its entries from your library?"))del(()=>true)}},"Remove from library"));
+}
+
 function dayView(k){
   const gs=groups(S.log.filter(e=>e.date===k));
   open(h("h2",{},new Date(k+"T00:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})),
@@ -319,7 +351,7 @@ function lib(){
   const u=groups([...S.log].sort((a,b)=>a.date.localeCompare(b.date))).reverse();
   if(!u.length)return[h("p",{class:"mut"},"Nothing logged yet. Tap + to add your first title.")];
   return[h("p",{class:"mut"},u.length+" titles"),h("div",{class:"grid"},u.map(x=>{const r=lastRate(x.items);
-    return h("button",{class:"card",style:r?"--c:"+R[r].c:"","aria-label":x.title,onclick:()=>logForm(x,null)},poster(x),x.type==="tv"&&h("span",{class:"badge"},x.items.length+" ep"),r&&h("span",{class:"tag"},R[r].l))}))];
+    return h("button",{class:"card",style:r?"--c:"+R[r].c:"","aria-label":x.title,onclick:()=>titleView(x)},poster(x),x.type==="tv"&&h("span",{class:"badge"},x.items.length+" ep"),r&&h("span",{class:"tag"},R[r].l))}))];
 }
 
 function wl(){
