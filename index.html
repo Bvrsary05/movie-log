@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Movie Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E0F14;--card:#181A22;--ink:#F2F3F7;--mut:#9AA0B4;--line:#2A2D3A;--acc:#E5484D;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.4}
+main,header,footer{max-width:720px;margin:0 auto;padding:0 14px}
+h1{font-size:2.2rem;font-weight:800;letter-spacing:-.03em;margin:14px 0 6px}
+h2{margin:0 0 10px;font-size:1.3rem}
+button,input{font:inherit;color:var(--ink)}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-height:40px}
+button:focus-visible,input:focus-visible{outline:3px solid #F5C542;outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);font-weight:600;width:100%;margin-top:14px}
+button.ghost{background:transparent}
+input{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+label,.lbl{display:grid;gap:4px;color:var(--mut);font-size:.9rem;margin-top:10px}
+.mut{color:var(--mut);font-size:.9rem}
+nav{display:flex;gap:8px;max-width:720px;margin:0 auto;padding:6px 14px 10px}
+nav button{flex:1}nav button.on{background:var(--acc);border-color:var(--acc);font-weight:600}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.bar h2{margin:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.dow{text-align:center;color:var(--mut);font-size:.75rem}
+.day{position:relative;padding:0;aspect-ratio:2/3;overflow:hidden;border-radius:8px;background:var(--card);min-height:0}
+.dn{position:absolute;top:2px;left:4px;z-index:2;font-size:.75rem;font-weight:600;text-shadow:0 1px 3px #000}
+.col{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;width:100%;height:100%;gap:1px}
+.col img,.col .nop{width:100%;height:100%;object-fit:cover;min-height:0}
+.n1 img,.n1 .nop{grid-column:1/3;grid-row:1/3}.n2>*{grid-row:1/3}.n3>:first-child{grid-row:1/3}
+.more{position:absolute;right:3px;bottom:3px;z-index:2;background:#000c;border-radius:6px;padding:0 5px;font-size:.7rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(5,1fr)}}
+.card{position:relative;padding:0;aspect-ratio:2/3;overflow:hidden;border-radius:10px;border:3px solid var(--c,var(--line));background:var(--card)}
+.card img,.card .nop{width:100%;height:100%;object-fit:cover}
+.nop{display:grid;place-items:center;text-align:center;padding:4px;font-size:.75rem;color:var(--mut);background:var(--card)}
+.badge,.tag{position:absolute;top:4px;right:4px;background:#000c;border-radius:6px;padding:0 6px;font-size:.7rem}
+.tag{top:auto;right:auto;left:4px;bottom:4px;background:var(--c);color:#111;font-weight:600}
+.ov{position:absolute;inset:auto 0 0 0;display:grid;gap:4px;padding:4px;background:#000b}
+.ov button{min-height:32px;padding:2px;font-size:.8rem}
+#sheet{position:fixed;inset:0;background:#000b;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:720px;max-height:88vh;overflow:auto;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+.x{float:right}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row .grow{flex:1;min-width:0}.sm{width:44px;height:66px;object-fit:cover;border-radius:6px;flex:none}
+.rate{display:flex;gap:8px;margin-top:4px}.rate button{flex:1;border:2px solid var(--c)}.rate button.on{background:var(--c);color:#111;font-weight:600}
+.eps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{display:inline-block;margin-top:2px;padding:0 8px;border-radius:99px;color:#111;font-size:.75rem;font-weight:600}
+fab,#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;background:var(--acc);border:0;font-size:2rem;line-height:1;padding:0;z-index:5}
+footer{color:var(--mut);font-size:.75rem;padding:24px 14px 90px}
+</style>
+</head>
+<body>
+<header><h1>Movie Log</h1></header>
+<nav id="tabs"></nav>
+<main id="main"></main>
+<button id="fab" aria-label="Add a title">+</button>
+<div id="sheet" hidden><div class="panel" id="panel"></div></div>
+<footer>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+
+<script>
+const KEY="movielog2";let S={log:[],watch:[]};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const R=[null,{l:"Mid",c:"#E5484D"},{l:"Good",c:"#F5C542"},{l:"Very good",c:"#3FB950"}];
+const IMG="https://image.tmdb.org/t/p/w342";
+let tab="cal",mon=new Date();mon.setDate(1);
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,"0");
+const ds=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const h=(t,a,...c)=>{const e=document.createElement(t);for(const k in a||{}){k==="class"?e.className=a[k]:k.startsWith("on")?e[k]=a[k]:e.setAttribute(k,a[k])}c.flat().forEach(x=>x!=null&&x!==false&&e.append(x));return e};
+const poster=(it,cls)=>it.poster?h("img",{src:IMG+it.poster,alt:it.title||"",loading:"lazy",class:cls||""}):h("div",{class:"nop"},it.title||"");
+const chip=r=>h("span",{class:"chip",style:"background:"+R[r].c},R[r].l);
+const ranges=a=>{a=[...new Set(a)].sort((x,y)=>x-y);const o=[];let s=a[0],p=s;for(let i=1;i<=a.length;i++){if(a[i]===p+1){p=a[i];continue}o.push(s===p?""+s:s+"-"+p);s=a[i];p=s}return o.join(", ")};
+const seasons=its=>{const m={};its.forEach(i=>(m[i.s]=m[i.s]||[]).push(i.e));return Object.keys(m).map(s=>"S"+s+" E"+ranges(m[s])).join("; ")};
+const groups=es=>{const m=new Map();es.forEach(e=>{const k=e.type+e.id;if(!m.has(k))m.set(k,{...e,items:[]});m.get(k).items.push(e)});return[...m.values()]};
+const lastRate=its=>([...its].reverse().find(i=>i.r)||{}).r;
+
+const sheet=$("#sheet"),panel=$("#panel");
+const close=()=>{sheet.hidden=true};
+const open=(...n)=>{panel.replaceChildren(h("button",{class:"x",onclick:close},"Close"),...n);sheet.hidden=false};
+sheet.onclick=e=>{if(e.target===sheet)close()};
+
+function search(date){
+  const res=h("div"),inp=h("input",{type:"search",placeholder:"Search movies and series"});let t;
+  inp.oninput=()=>{clearTimeout(t);t=setTimeout(go,350)};
+  async function go(){
+    const q=inp.value.trim();if(!q){res.replaceChildren();return}
+    res.replaceChildren(h("p",{class:"mut"},"Searching..."));
+    try{
+      const r=await fetch("/.netlify/functions/tmdb?path=search/multi&query="+encodeURIComponent(q));
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||"error");
+      const L=(j.results||[]).filter(x=>x.media_type==="movie"||x.media_type==="tv").slice(0,12);
+      res.replaceChildren(...(L.length?L.map(x=>{
+        const it={id:x.id,type:x.media_type,title:x.title||x.name,poster:x.poster_path};
+        const y=(x.release_date||x.first_air_date||"").slice(0,4);
+        return h("div",{class:"row"},poster(it,"sm"),
+          h("div",{class:"grow"},h("b",{},it.title),h("div",{class:"mut"},(it.type==="tv"?"Series":"Movie")+(y?" | "+y:""))),
+          h("button",{onclick:()=>logForm(it,date)},"Log"),
+          h("button",{class:"ghost",onclick:()=>{if(!S.watch.some(w=>w.id===it.id&&w.type===it.type)){S.watch.push(it);save();render()}close()}},"Watchlist"));
+      }):[h("p",{class:"mut"},"No results")]));
+    }catch(e){res.replaceChildren(h("p",{class:"mut"},"Search failed: "+e.message+". Check that TMDB_KEY is set on your host."))}
+  }
+  open(h("h2",{},"Add a title"),inp,res);setTimeout(()=>inp.focus(),50);
+}
+
+function logForm(it,date){
+  let r=0;const tv=it.type==="tv";
+  const d=h("input",{type:"date",value:date||ds(new Date())}),rb=h("div",{class:"rate"});
+  const paint=()=>rb.replaceChildren(...[1,2,3].map(k=>h("button",{type:"button",class:r===k?"on":"",style:"--c:"+R[k].c,onclick:()=>{r=r===k?0:k;paint()}},R[k].l)));paint();
+  const s=h("input",{type:"number",min:1,value:1}),a=h("input",{type:"number",min:1,value:1}),b=h("input",{type:"number",min:1,value:1});
+  open(h("h2",{},it.title),h("label",{},"Date watched",d),h("div",{class:"lbl"},"Rating (optional)"),rb,
+    tv&&h("div",{class:"eps"},h("label",{},"Season",s),h("label",{},"From episode",a),h("label",{},"To episode",b)),
+    h("button",{class:"pri",onclick:()=>{
+      const base={id:it.id,type:it.type,title:it.title,poster:it.poster,date:d.value||ds(new Date()),r};
+      if(tv){const f=Math.max(1,+a.value||1),t=Math.min(f+99,Math.max(f,+b.value||f));for(let e=f;e<=t;e++)S.log.push({...base,s:Math.max(1,+s.value||1),e,uid:crypto.randomUUID()})}
+      else S.log.push({...base,uid:crypto.randomUUID()});
+      S.watch=S.watch.filter(w=>!(w.id===it.id&&w.type===it.type));save();
+      mon=new Date(base.date+"T00:00:00");mon.setDate(1);close();render();
+    }},"Save"));
+}
+
+function dayView(k){
+  const gs=groups(S.log.filter(e=>e.date===k));
+  open(h("h2",{},new Date(k+"T00:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})),
+    ...(gs.length?gs.map(x=>{const r=lastRate(x.items);return h("div",{class:"row"},poster(x,"sm"),
+      h("div",{class:"grow"},h("b",{},x.title),h("div",{class:"mut"},x.type==="tv"?seasons(x.items):"Movie"),r?chip(r):null),
+      h("button",{class:"ghost",onclick:()=>{if(confirm("Remove this entry?")){const u=new Set(x.items.map(i=>i.uid));S.log=S.log.filter(e=>!u.has(e.uid));save();close();render()}}},"Remove"))}):[h("p",{class:"mut"},"Nothing logged this day.")]),
+    h("button",{class:"pri",onclick:()=>search(k)},"Add to this day"));
+}
+
+function cal(){
+  const y=mon.getFullYear(),m=mon.getMonth(),pre=ds(mon).slice(0,7);
+  const es=S.log.filter(e=>e.date.startsWith(pre)),mv=es.filter(e=>e.type==="movie").length;
+  const first=(mon.getDay()+6)%7,days=new Date(y,m+1,0).getDate(),g=h("div",{class:"cal"});
+  ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(n=>g.append(h("div",{class:"dow"},n)));
+  for(let i=0;i<first;i++)g.append(h("div"));
+  for(let d=1;d<=days;d++){
+    const k=pre+"-"+pad(d),gs=groups(es.filter(e=>e.date===k)),sh=gs.slice(0,4);
+    g.append(h("button",{class:"day","aria-label":"Day "+d,onclick:()=>dayView(k)},h("span",{class:"dn"},d),h("div",{class:"col n"+sh.length},sh.map(x=>poster(x))),gs.length>4&&h("span",{class:"more"},"+"+(gs.length-4))));
+  }
+  return[h("div",{class:"bar"},h("button",{onclick:()=>{mon.setMonth(m-1);render()}},"Back"),h("h2",{},mon.toLocaleString(undefined,{month:"long",year:"numeric"})),h("button",{onclick:()=>{mon.setMonth(m+1);render()}},"Next")),
+    h("p",{class:"mut"},mv+" movies, "+(es.length-mv)+" episodes this month"),g];
+}
+
+function lib(){
+  const u=groups([...S.log].sort((a,b)=>a.date.localeCompare(b.date))).reverse();
+  if(!u.length)return[h("p",{class:"mut"},"Nothing logged yet. Tap + to add your first title.")];
+  return[h("p",{class:"mut"},u.length+" titles"),h("div",{class:"grid"},u.map(x=>{const r=lastRate(x.items);
+    return h("button",{class:"card",style:r?"--c:"+R[r].c:"","aria-label":x.title,onclick:()=>logForm(x,null)},poster(x),x.type==="tv"&&h("span",{class:"badge"},x.items.length+" ep"),r&&h("span",{class:"tag"},R[r].l))}))];
+}
+
+function wl(){
+  return[h("button",{class:"pri",onclick:()=>search()},"Search and add to watchlist"),
+    S.watch.length?h("div",{class:"grid"},S.watch.map(w=>h("div",{class:"card"},poster(w),h("div",{class:"ov"},
+      h("button",{onclick:()=>logForm(w)},"Watched"),h("button",{class:"ghost",onclick:()=>{S.watch=S.watch.filter(x=>x!==w);save();render()}},"Remove")))))
+      :h("p",{class:"mut"},"Your watchlist is empty.")];
+}
+
+function render(){
+  $("#tabs").replaceChildren(...[["cal","Calendar"],["lib","Library"],["wl","Watchlist"]].map(([k,n])=>h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;render()}},n)));
+  $("#main").replaceChildren(...({cal,lib,wl})[tab]());
+}
+$("#fab").onclick=()=>search();
+render();
+</script>
+</body>
+</html>
