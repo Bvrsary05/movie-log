@@ -102,6 +102,9 @@ nav#tabs button.on{background:rgba(130,170,255,.28);color:#fff}
 nav#tabs button.add{width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#9A80FF,#4B35D6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 16px rgba(110,80,255,.55)}
 button.pri{background:linear-gradient(180deg,#9A80FF,#4B35D6)!important}
 .hero{display:grid;justify-items:center;gap:8px;margin-bottom:6px}.logo.big{width:110px;height:110px;border-radius:26px}.hero .wm{width:min(310px,90%)}
+select{font:inherit;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px;width:100%;min-width:0}
+option{background:#1a1d2e;color:#fff}
+.eps{gap:6px}
 </style>
 </head>
 <body>
@@ -146,10 +149,10 @@ async function pull(){
     if(S.syncUid!==sess.uid){
       if(rd){const ul=new Set(S.log.map(e=>e.uid));(rd.log||[]).forEach(e=>{if(!ul.has(e.uid))S.log.push(e)});
         (rd.watch||[]).forEach(w=>{if(!S.watch.some(x=>x.id===w.id&&x.type===w.type))S.watch.push(w)})}
-      S.syncUid=sess.uid;save();render();return;
+      dedupe();S.syncUid=sess.uid;save();render();return;
     }
     const rr=rd&&rd.rev||0;
-    if(rd&&rr>(S.rev||0)){S.log=rd.log||[];S.watch=rd.watch||[];S.rev=rr;store();render();setSt("Synced")}
+    if(rd&&rr>(S.rev||0)){S.log=rd.log||[];S.watch=rd.watch||[];S.rev=rr;if(dedupe())save();else store();render();setSt("Synced")}
     else if(!rd||rr<(S.rev||0))push();else setSt("Synced");
   }catch(e){setSt("Offline")}
 }
@@ -188,6 +191,16 @@ const seasons=its=>{const m={};its.forEach(i=>(m[i.s]=m[i.s]||[]).push(i.e));ret
 const groups=es=>{const m=new Map();es.forEach(e=>{const k=e.type+e.id;if(!m.has(k))m.set(k,{...e,items:[]});m.get(k).items.push(e)});return[...m.values()]};
 const lastRate=its=>([...its].reverse().find(i=>i.r)||{}).r;
 
+function dedupe(){
+  const seen=new Map(),keep=[];let ch=false;
+  [...S.log].sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+    if(e.type!=="tv"){keep.push(e);return}
+    const k=e.id+"-"+e.s+"-"+e.e;
+    if(seen.has(k)){ch=true;const f=seen.get(k);if(!f.r&&e.r)f.r=e.r;return}
+    seen.set(k,e);keep.push(e);
+  });
+  if(ch)S.log=keep;return ch;
+}
 const sheet=$("#sheet"),panel=$("#panel");
 const close=()=>{sheet.hidden=true};
 const open=(...n)=>{panel.replaceChildren(h("button",{class:"x",onclick:close},"Close"),...n);sheet.hidden=false};
@@ -217,20 +230,66 @@ function search(date){
   open(h("h2",{},"Add a title"),inp,res);setTimeout(()=>inp.focus(),50);
 }
 
+const tvInfo={};
+function airedList(j){
+  const L=j.last_episode_to_air,N=j.next_episode_to_air,t=ds(new Date());
+  return(j.seasons||[]).filter(x=>x.season_number>0).map(x=>{
+    const n=x.season_number;let c;
+    if(N&&N.season_number===n)c=N.episode_number-1;
+    else if(L&&L.season_number===n)c=L.episode_number;
+    else if(L&&n<L.season_number)c=x.episode_count;
+    else if(!L&&!N&&x.air_date&&x.air_date<=t)c=x.episode_count;
+    else c=0;
+    return{n,c:Math.max(0,Math.min(c,x.episode_count||c))};
+  }).filter(x=>x.c>0);
+}
 function logForm(it,date){
   let r=0;const tv=it.type==="tv";
   const d=h("input",{type:"date",value:date||ds(new Date())}),rb=h("div",{class:"rate"});
   const paint=()=>rb.replaceChildren(...[1,2,3].map(k=>h("button",{type:"button",class:r===k?"on":"",style:"--c:"+R[k].c,onclick:()=>{r=r===k?0:k;paint()}},R[k].l)));paint();
-  const s=h("input",{type:"number",min:1,value:1}),a=h("input",{type:"number",min:1,value:1}),b=h("input",{type:"number",min:1,value:1});
+  const sSel=h("select"),aSel=h("select"),bSel=h("select"),note=h("p",{class:"mut"},"Loading episodes..."),btn=h("button",{class:"pri"},"Save");
+  let AL=[];
+  const watched=n=>new Set(S.log.filter(e=>e.type==="tv"&&e.id===it.id&&e.s===n).map(e=>e.e));
+  const opts=(sel,items)=>sel.replaceChildren(...items.map(([v,t])=>h("option",{value:v},t)));
+  const fillEps=()=>{
+    const n=+sSel.value,se=AL.find(x=>x.n===n);if(!se)return;
+    const w=watched(n),list=[];
+    for(let i=1;i<=se.c;i++)list.push([i,i+(w.has(i)?" (watched)":"")]);
+    opts(aSel,list);opts(bSel,list);
+    let nx=1;while(w.has(nx)&&nx<se.c)nx++;
+    aSel.value=nx;bSel.value=nx;
+    note.textContent=se.c+" episode"+(se.c>1?"s":"")+" aired"+(w.size?". Already logged: "+ranges([...w]):"");
+  };
+  sSel.onchange=fillEps;
+  aSel.onchange=()=>{if(+bSel.value<+aSel.value)bSel.value=aSel.value};
+  bSel.onchange=()=>{if(+bSel.value<+aSel.value)aSel.value=bSel.value};
+  if(tv){
+    btn.disabled=true;
+    (async()=>{
+      try{
+        let j=tvInfo[it.id];
+        if(!j){const rs=await fetch("/.netlify/functions/tmdb?path=tv/"+it.id);j=await rs.json();if(!rs.ok)throw new Error("tv");tvInfo[it.id]=j}
+        AL=airedList(j);
+        if(!AL.length){note.textContent="No aired episodes found for this show yet.";return}
+        opts(sSel,AL.map(x=>[x.n,"Season "+x.n+" ("+x.c+" aired)"]));
+        sSel.value=(AL.find(x=>watched(x.n).size<x.c)||AL[AL.length-1]).n;
+        fillEps();btn.disabled=false;
+      }catch(e){note.textContent="Could not load episode info. Check your connection and try again."}
+    })();
+  }
+  btn.onclick=()=>{
+    const base={id:it.id,type:it.type,title:it.title,poster:it.poster,date:d.value||ds(new Date()),r};
+    if(tv){
+      const n=+sSel.value,f=+aSel.value,t=Math.max(f,+bSel.value),w=watched(n);let add=0;
+      for(let e=f;e<=t;e++){if(w.has(e))continue;S.log.push({...base,s:n,e,uid:crypto.randomUUID()});add++}
+      if(!add){note.textContent="Those episodes are already logged. Pick different ones.";return}
+    }else S.log.push({...base,uid:crypto.randomUUID()});
+    S.watch=S.watch.filter(w=>!(w.id===it.id&&w.type===it.type));save();
+    mon=new Date(base.date+"T00:00:00");mon.setDate(1);close();render();
+  };
   open(h("h2",{},it.title),h("label",{},"Date watched",d),h("div",{class:"lbl"},"Rating (optional)"),rb,
-    tv&&h("div",{class:"eps"},h("label",{},"Season",s),h("label",{},"From episode",a),h("label",{},"To episode",b)),
-    h("button",{class:"pri",onclick:()=>{
-      const base={id:it.id,type:it.type,title:it.title,poster:it.poster,date:d.value||ds(new Date()),r};
-      if(tv){const f=Math.max(1,+a.value||1),t=Math.min(f+99,Math.max(f,+b.value||f));for(let e=f;e<=t;e++)S.log.push({...base,s:Math.max(1,+s.value||1),e,uid:crypto.randomUUID()})}
-      else S.log.push({...base,uid:crypto.randomUUID()});
-      S.watch=S.watch.filter(w=>!(w.id===it.id&&w.type===it.type));save();
-      mon=new Date(base.date+"T00:00:00");mon.setDate(1);close();render();
-    }},"Save"));
+    tv&&h("div",{class:"eps"},h("label",{},"Season",sSel),h("label",{},"From episode",aSel),h("label",{},"To episode",bSel)),
+    tv&&note,btn);
 }
 
 function dayView(k){
@@ -280,6 +339,7 @@ $("#out").onclick=()=>{if(confirm("Log out? Your log stays safe in your account.
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess)pull()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 $("#wm1").innerHTML=WM.split("$U").join("h");
+if(dedupe())save();
 render();if(sess)pull();
 </script>
 </body>
